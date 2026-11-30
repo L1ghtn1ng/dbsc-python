@@ -7,6 +7,25 @@ versions may contain breaking changes; they will always be called out here.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-30
+
+### Security
+
+- `bound_cookie_matches()` now enforces the current bound-cookie value's lifetime on the server.
+  In 0.1.0 only the previous value had a server-side deadline; the current value was accepted
+  until the next refresh replaced it. A refresh needs the victim's browser, so a stolen bound
+  cookie kept passing the enforcement gate for as long as the victim stayed idle (up to the
+  binding's lifetime), not just `cookie_max_age_seconds`. The current value is now refused once
+  `cookie_issued_at + cookie_max_age_seconds + cookie_expiry_leeway_seconds` has passed.
+  Reported by @naseernoor (GHSA-rrjc-f732-m624).
+
+### Added
+
+- `Config.cookie_expiry_leeway_seconds` (default `30`, range 0-60): how long past its own expiry
+  the server still accepts the current bound cookie, so a request sent just before the cookie
+  expires in the browser is not refused because of network latency.
+
+
 ## [0.1.0] - 2026-09-24
 
 First release: a Python port of [report-uri/dbsc-php](https://github.com/report-uri/dbsc-php)
@@ -56,5 +75,6 @@ with the same wire behaviour.
 - End-to-end tests against a real headless Chromium (pinned Chrome for Testing) via Playwright,
   run in CI alongside the unit suite.
 
-[Unreleased]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/L1ghtn1ng/dbsc-python/releases/tag/v0.1.0

@@ -136,6 +136,8 @@ async def test_same_user_is_unaffected(server: DbscServer, device: FakeDevice) -
         pytest.param({"challenge_ttl_seconds": 86401}, id="challenge-ttl-too-long"),
         pytest.param({"registration_grace_seconds": -1}, id="grace-negative"),
         pytest.param({"registration_grace_seconds": 61}, id="grace-too-long"),
+        pytest.param({"cookie_expiry_leeway_seconds": -1}, id="leeway-negative"),
+        pytest.param({"cookie_expiry_leeway_seconds": 61}, id="leeway-too-long"),
         pytest.param({"allowed_refresh_initiators": ["https://rp.example"]}, id="initiator-url"),
         pytest.param({"allowed_refresh_initiators": ["rp.example/x"]}, id="initiator-path"),
         pytest.param({"allowed_refresh_initiators": ["rp example"]}, id="initiator-space"),
@@ -155,6 +157,7 @@ def test_config_accepts_safe_values() -> None:
         cookie_max_age_seconds=600,
         challenge_ttl_seconds=1200,
         registration_grace_seconds=0,
+        cookie_expiry_leeway_seconds=0,
         allowed_refresh_initiators=["rp.example", "*.rp.example", "rp.example:8443", "  "],
     )
 

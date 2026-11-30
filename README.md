@@ -209,6 +209,8 @@ async def enforce_dbsc(ctx: RequestContext, response) -> bool:
     return True
 ```
 
+`bound_cookie_matches()` enforces each bound-cookie value's lifetime on the server (`cookie_max_age_seconds` from issuance, plus `cookie_expiry_leeway_seconds`), so a stolen value stops working even if the victim's browser never refreshes. The cookie's `Max-Age` only binds the browser.
+
 Enforce on document loads **and** on subresources past the registration grace. Document-only enforcement would let a stolen cookie exfiltrate via XHR within the cookie lifetime. Skip the gate on the `/dbsc/*` endpoints themselves.
 
 Optionally, on a document response that passed the gate, call `await dbsc.advertise_refresh_challenge(binding, ctx)` and apply the result. This makes the first refresh single-phase (see [Wire-protocol notes](#wire-protocol-notes)).
@@ -345,6 +347,7 @@ Everything below is importable from `dbsc`. Full details are in the docstrings.
 | `refresh_path` | `"/dbsc/refresh"` | Absolute same-origin path |
 | `challenge_ttl_seconds` | `900` | Must exceed `cookie_max_age_seconds`; at most 86400 |
 | `registration_grace_seconds` | `5` | Subresource exemption right after registration, 0-60 |
+| `cookie_expiry_leeway_seconds` | `30` | Seconds the server keeps accepting the current bound cookie past its own expiry, to absorb network latency, 0-60 |
 | `cookie_same_site` | `"Lax"` | `Lax`, `Strict` or `None` |
 | `allowed_refresh_initiators` | `()` | Host patterns; see wire-protocol notes |
 | `scope_specification` | `()` | `ScopeRule`s; see wire-protocol notes |

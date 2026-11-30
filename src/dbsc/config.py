@@ -9,6 +9,7 @@ from dbsc.scope import ScopeRule
 MAX_COOKIE_MAX_AGE_SECONDS = 3600
 MAX_CHALLENGE_TTL_SECONDS = 86400
 MAX_REGISTRATION_GRACE_SECONDS = 60
+MAX_COOKIE_EXPIRY_LEEWAY_SECONDS = 60
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -27,10 +28,18 @@ class Config:
     Every value is validated when the Config is built (``ValueError`` on anything unsafe): paths
     must be absolute, same-origin URL paths; ``cookie_same_site`` is one of ``Lax``, ``Strict``,
     ``None``; lifetimes are bounded (bound cookie 1s-1h, challenge TTL up to 24h, registration
-    grace 0-60s), because a long-lived bound cookie or a long grace window defeats the point of
-    DBSC; and refresh initiators must be host patterns.
+    grace 0-60s, cookie expiry leeway 0-60s), because a long-lived bound cookie or a long grace
+    window defeats the point of DBSC; and refresh initiators must be host patterns.
 
     Attributes:
+        cookie_expiry_leeway_seconds: Seconds past the bound cookie's own expiry
+            (``cookie_issued_at + cookie_max_age_seconds``) during which the server still accepts
+            the current cookie value. The browser starts its Max-Age clock when the response
+            arrives and the request then has to travel back, so a request sent just before the
+            cookie expires in the browser reaches the server slightly after the server-side
+            deadline. Without leeway the enforcement gate would revoke that legitimate session. Keep
+            it small: past it, a stolen cookie is refused even if the victim's browser never
+            refreshed.
         registration_grace_seconds: Seconds after a successful registration during which
             subresource fetches are exempt from the enforcement gate. Covers the inherent
             in-flight race where a page's XHR/script/image requests are already on the wire
@@ -57,6 +66,7 @@ class Config:
     refresh_path: str = "/dbsc/refresh"
     challenge_ttl_seconds: int = 900
     registration_grace_seconds: int = 5
+    cookie_expiry_leeway_seconds: int = 30
     cookie_same_site: str = "Lax"
     allowed_refresh_initiators: Sequence[str] = ()
     scope_specification: Sequence[ScopeRule] = ()
@@ -91,6 +101,10 @@ class Config:
         require(
             0 <= self.registration_grace_seconds <= MAX_REGISTRATION_GRACE_SECONDS,
             f"registration_grace_seconds must be 0-{MAX_REGISTRATION_GRACE_SECONDS}.",
+        )
+        require(
+            0 <= self.cookie_expiry_leeway_seconds <= MAX_COOKIE_EXPIRY_LEEWAY_SECONDS,
+            f"cookie_expiry_leeway_seconds must be 0-{MAX_COOKIE_EXPIRY_LEEWAY_SECONDS}.",
         )
         # Normalise and freeze caller-supplied lists so the config really is immutable.
         object.__setattr__(

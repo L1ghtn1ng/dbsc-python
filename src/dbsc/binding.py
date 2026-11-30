@@ -27,6 +27,11 @@ class Binding:
     ``cookie_value`` rotates on every refresh; ``session_identifier`` is stable and is what the
     browser echoes back in ``Sec-Secure-Session-Id``.
 
+    ``cookie_issued_at`` is when the current ``cookie_value`` was issued. The server refuses that
+    value once ``cookie_max_age_seconds`` (plus the configured leeway) has passed since then, even
+    if no refresh has replaced it: the cookie's Max-Age only binds the browser, not an attacker
+    replaying a stolen value.
+
     ``previous_cookie_value`` / ``previous_cookie_expires_at`` retain the single immediately-prior
     cookie value until the instant that value would itself have expired in the browser. The bound
     cookie rotates on every refresh, but the refresh round-trip is a propagation window: a request

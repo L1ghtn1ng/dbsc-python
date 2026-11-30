@@ -363,8 +363,12 @@ class DbscServer:
     def bound_cookie_matches(self, binding: Binding, ctx: RequestContext) -> bool:
         """Constant-time comparison of the presented bound cookie against the stored value.
 
-        The stored value rotates every refresh; this checks the value, not mere presence. Also
-        False when the binding belongs to a different user than ``ctx.user_id`` (both known): a
+        The stored value rotates every refresh; this checks the value, not mere presence. Each
+        value is also checked against its own server-side deadline: the current value is refused
+        once ``cookie_issued_at + cookie_max_age_seconds`` (plus ``cookie_expiry_leeway_seconds``)
+        has passed, whether or not the browser has refreshed since. The cookie's Max-Age only
+        binds the browser; an attacker replaying a stolen value ignores it. Also False when the
+        binding belongs to a different user than ``ctx.user_id`` (both known): a
         session-fixation defence, since a device bound by someone else must never vouch for this
         user's session.
         """
@@ -373,7 +377,20 @@ class DbscServer:
         presented = ctx.cookie(self._config.cookie_name)
         if not presented:
             return False
-        if binding.cookie_value and constant_time_equals(binding.cookie_value, presented):
+        now = self._now()
+        # Enforce the current value's lifetime server-side. Without this deadline a stolen value
+        # stays valid until the victim's browser next refreshes, which never happens while the
+        # victim is idle, so the bound cookie's short lifetime would not hold for an attacker.
+        current_expires_at = (
+            binding.cookie_issued_at
+            + self._config.cookie_max_age_seconds
+            + self._config.cookie_expiry_leeway_seconds
+        )
+        if (
+            binding.cookie_value
+            and now < current_expires_at
+            and constant_time_equals(binding.cookie_value, presented)
+        ):
             return True
         # Accept the single immediately-previous cookie value until the instant it would itself
         # have expired in the browser. The bound cookie rotates on every refresh, but the
@@ -386,7 +403,7 @@ class DbscServer:
         # refresh without the device-bound key, so it still hard-fails at the next refresh.
         return (
             binding.previous_cookie_value != ""
-            and self._now() < binding.previous_cookie_expires_at
+            and now < binding.previous_cookie_expires_at
             and constant_time_equals(binding.previous_cookie_value, presented)
         )
 

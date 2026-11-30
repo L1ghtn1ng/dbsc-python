@@ -160,6 +160,54 @@ async def test_previous_cookie_expiry_is_issuance_plus_max_age(
     assert not server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie1}))
 
 
+async def test_current_cookie_bounded_by_its_own_expiry_without_refresh(
+    server: DbscServer, device: FakeDevice, clock: FakeClock
+) -> None:
+    """A stolen current value must not outlive its Max-Age just because the victim went idle."""
+    cookie = (await register(server, device, SID)).cookies[0].value
+    binding = await server.get_binding(ctx(SID))
+    assert binding is not None
+
+    def matches() -> bool:
+        return server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie}))
+
+    clock.advance(300 + 30 - 1)
+    assert matches(), "accepted within max-age plus the expiry leeway"
+    clock.advance(1)
+    assert not matches(), "refused once max-age plus leeway has passed, though never refreshed"
+    clock.advance(3600)
+    assert not matches(), "and stays refused while the binding itself is still alive"
+
+
+async def test_current_cookie_deadline_restarts_on_refresh(
+    server: DbscServer, device: FakeDevice, clock: FakeClock
+) -> None:
+    await register(server, device, SID)
+    clock.advance(250)
+    _, refreshed = await refresh_via_403(server, device, SID)
+    cookie2 = refreshed.cookies[0].value
+    binding = await server.get_binding(ctx(SID))
+    assert binding is not None
+
+    clock.advance(300 + 30 - 1)
+    assert server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie2}))
+    clock.advance(1)
+    assert not server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie2}))
+
+
+async def test_cookie_expiry_leeway_is_configurable(
+    make_server: ServerFactory, device: FakeDevice, clock: FakeClock
+) -> None:
+    server = make_server(Config(cookie_expiry_leeway_seconds=0))
+    cookie = (await register(server, device, SID)).cookies[0].value
+    binding = await server.get_binding(ctx(SID))
+    assert binding is not None
+    clock.advance(299)
+    assert server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie}))
+    clock.advance(1)
+    assert not server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie}))
+
+
 async def test_refresh_signed_by_a_different_device_is_terminal(
     server: DbscServer, device: FakeDevice
 ) -> None:
