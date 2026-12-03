@@ -335,7 +335,7 @@ class DbscServer:
             if enforcement_terminated:
                 await self._audit.log(
                     AuditEvent.ENFORCEMENT_TERMINATED,
-                    "DBSC enforcement terminated session (cookie missing or mismatched).",
+                    "DBSC enforcement terminated session (cookie missing, mismatched or expired).",
                     ctx.user_id,
                 )
             else:
@@ -366,8 +366,9 @@ class DbscServer:
         The stored value rotates every refresh; this checks the value, not mere presence. Each
         value is also checked against its own server-side deadline: the current value is refused
         once ``cookie_issued_at + cookie_max_age_seconds`` (plus ``cookie_expiry_leeway_seconds``)
-        has passed, whether or not the browser has refreshed since. The cookie's Max-Age only
-        binds the browser; an attacker replaying a stolen value ignores it. Also False when the
+        has passed, whether or not the browser has refreshed since, and the immediately-previous
+        value once ``previous_cookie_expires_at`` (plus the same leeway) has. The cookie's Max-Age
+        only binds the browser; an attacker replaying a stolen value ignores it. Also False when the
         binding belongs to a different user than ``ctx.user_id`` (both known): a
         session-fixation defence, since a device bound by someone else must never vouch for this
         user's session.
@@ -393,7 +394,11 @@ class DbscServer:
         ):
             return True
         # Accept the single immediately-previous cookie value until the instant it would itself
-        # have expired in the browser. The bound cookie rotates on every refresh, but the
+        # have expired in the browser, plus the same leeway the current value gets (a request sent
+        # with it just before that expiry is in flight either way). The leeway never extends a
+        # value past cookie_max_age_seconds + cookie_expiry_leeway_seconds from its issuance,
+        # which is exactly the envelope of the current value. The bound cookie rotates on every
+        # refresh, but the
         # refresh round-trip is a propagation window: a request that left the browser just
         # before it stored the rotated Set-Cookie still legitimately carries the prior value.
         # Rejecting it as a stolen cookie terminates legitimate sessions whenever a normal
@@ -403,7 +408,7 @@ class DbscServer:
         # refresh without the device-bound key, so it still hard-fails at the next refresh.
         return (
             binding.previous_cookie_value != ""
-            and now < binding.previous_cookie_expires_at
+            and now < binding.previous_cookie_expires_at + self._config.cookie_expiry_leeway_seconds
             and constant_time_equals(binding.previous_cookie_value, presented)
         )
 

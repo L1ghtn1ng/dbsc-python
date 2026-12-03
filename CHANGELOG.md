@@ -7,6 +7,15 @@ versions may contain breaking changes; they will always be called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- `bound_cookie_matches()` now gives the immediately-previous bound-cookie value the same
+  `cookie_expiry_leeway_seconds` past its own expiry that the current value already gets, so a
+  request sent with it just before it expired in the browser isn't treated as a stolen cookie.
+  Neither value is ever accepted later than `cookie_max_age_seconds + cookie_expiry_leeway_seconds`
+  after its issuance. Matches dbsc-php 0b666fc.
+- The `dbscEnforcementTerminated` audit message now reads "cookie missing, mismatched or expired".
+
 ## [0.1.1] - 2026-11-30
 
 ### Security

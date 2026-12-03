@@ -138,9 +138,11 @@ async def test_previous_cookie_bounded_by_its_own_expiry(
     def matches(b: Binding, value: str) -> bool:
         return server.bound_cookie_matches(b, ctx(SID, cookies={COOKIE_NAME: value}))
 
-    live, dead = binding(now + 60), binding(now - 1)
+    leeway = 30  # Config default
+    live, in_leeway, dead = binding(now + 60), binding(now - leeway + 1), binding(now - leeway)
     assert matches(live, "prev")
-    assert not matches(dead, "prev")
+    assert matches(in_leeway, "prev"), "accepted within the expiry leeway past its own expiry"
+    assert not matches(dead, "prev"), "refused once its expiry plus the leeway has passed"
     assert matches(dead, "cur"), "current still matches after the previous one expired"
 
 
@@ -156,7 +158,9 @@ async def test_previous_cookie_expiry_is_issuance_plus_max_age(
     assert binding.previous_cookie_value == cookie1
     assert binding.previous_cookie_expires_at == issued_at + 300
 
-    clock.advance(200)
+    clock.advance(200 + 30 - 1)
+    assert server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie1}))
+    clock.advance(1)
     assert not server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie1}))
 
 
@@ -206,6 +210,27 @@ async def test_cookie_expiry_leeway_is_configurable(
     assert server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie}))
     clock.advance(1)
     assert not server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie}))
+
+
+async def test_previous_cookie_never_outlives_max_age_plus_leeway(
+    make_server: ServerFactory, device: FakeDevice, clock: FakeClock
+) -> None:
+    """The leeway on the previous value must not stretch it past the current value's envelope."""
+    server = make_server(Config(cookie_expiry_leeway_seconds=10))
+    cookie1 = (await register(server, device, SID)).cookies[0].value
+    issued_at = int(clock())
+    clock.advance(299)  # refresh at the last moment the first cookie is live in the browser
+    await refresh_via_403(server, device, SID)
+    binding = await server.get_binding(ctx(SID))
+    assert binding is not None
+
+    def matches_previous() -> bool:
+        return server.bound_cookie_matches(binding, ctx(SID, cookies={COOKIE_NAME: cookie1}))
+
+    clock.now = issued_at + 300 + 10 - 1
+    assert matches_previous()
+    clock.now = issued_at + 300 + 10
+    assert not matches_previous(), "refused max-age plus leeway after its own issuance"
 
 
 async def test_refresh_signed_by_a_different_device_is_terminal(
