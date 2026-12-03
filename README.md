@@ -347,7 +347,7 @@ Everything below is importable from `dbsc`. Full details are in the docstrings.
 | `refresh_path` | `"/dbsc/refresh"` | Absolute same-origin path |
 | `challenge_ttl_seconds` | `900` | Must exceed `cookie_max_age_seconds`; at most 86400 |
 | `registration_grace_seconds` | `5` | Subresource exemption right after registration, 0-60 |
-| `cookie_expiry_leeway_seconds` | `30` | Seconds the server keeps accepting the current bound cookie past its own expiry, to absorb network latency, 0-60 |
+| `cookie_expiry_leeway_seconds` | `30` | Seconds the server keeps accepting a bound-cookie value (current or immediately-previous) past its own expiry, to absorb network latency, 0-60 |
 | `cookie_same_site` | `"Lax"` | `Lax`, `Strict` or `None` |
 | `allowed_refresh_initiators` | `()` | Host patterns; see wire-protocol notes |
 | `scope_specification` | `()` | `ScopeRule`s; see wire-protocol notes |

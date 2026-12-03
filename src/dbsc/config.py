@@ -32,9 +32,10 @@ class Config:
     window defeats the point of DBSC; and refresh initiators must be host patterns.
 
     Attributes:
-        cookie_expiry_leeway_seconds: Seconds past the bound cookie's own expiry
-            (``cookie_issued_at + cookie_max_age_seconds``) during which the server still accepts
-            the current cookie value. The browser starts its Max-Age clock when the response
+        cookie_expiry_leeway_seconds: Seconds past a bound-cookie value's own expiry
+            (``cookie_issued_at + cookie_max_age_seconds`` for the current value,
+            ``previous_cookie_expires_at`` for the immediately-previous one) during which the
+            server still accepts it. The browser starts its Max-Age clock when the response
             arrives and the request then has to travel back, so a request sent just before the
             cookie expires in the browser reaches the server slightly after the server-side
             deadline. Without leeway the enforcement gate would revoke that legitimate session. Keep
