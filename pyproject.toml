@@ -1,6 +1,6 @@
 [project]
 name = "dbsc"
-version = "0.1.1"
+version = "0.1.2"
 description = "A small, framework-agnostic, async Python server library for Device Bound Session Credentials (DBSC)"
 readme = "README.md"
 license = "MIT"

@@ -7,6 +7,8 @@ versions may contain breaking changes; they will always be called out here.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-03
+
 ### Changed
 
 - `bound_cookie_matches()` now gives the immediately-previous bound-cookie value the same
@@ -84,6 +86,7 @@ with the same wire behaviour.
 - End-to-end tests against a real headless Chromium (pinned Chrome for Testing) via Playwright,
   run in CI alongside the unit suite.
 
-[Unreleased]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/L1ghtn1ng/dbsc-python/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/L1ghtn1ng/dbsc-python/releases/tag/v0.1.0
